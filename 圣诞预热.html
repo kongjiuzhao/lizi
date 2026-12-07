@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#08131c">
-    <title>一份圣诞礼物</title>
+    <title>圣诞预热</title>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
@@ -115,6 +115,25 @@
         canvas { position: fixed; top: 0; left: 0; z-index: 1; outline: none; pointer-events: auto; }
         #scroll-container { height: 185vh; }
         canvas.tree-canvas { touch-action: pan-y !important; }
+        #orbit-photos { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+        .orbit-photo {
+            position: absolute; top: 0; left: 0; min-width: 44px; min-height: 38px;
+            padding: 3px 3px 5px; border: 1px solid #f9c9e4; border-radius: 3px;
+            background: #251326; box-shadow: 0 0 14px #f58ec54a;
+            pointer-events: auto; touch-action: manipulation; transition: none;
+        }
+        .orbit-photo:hover { box-shadow: 0 0 18px #f58ec5a8; }
+        .orbit-photo img { display: block; width: 100%; border-radius: 1px; pointer-events: none; }
+        #tree-dedication {
+            position: fixed; z-index: 5; left: 50%; bottom: clamp(82px, 13vh, 145px);
+            transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px);
+            text-align: center; color: #ffe3f1; pointer-events: none;
+            opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s;
+            text-shadow: 0 2px 12px #100711, 0 0 18px #f486b875;
+        }
+        #tree-dedication.is-visible { opacity: 1; visibility: visible; }
+        #tree-dedication h2 { margin: 0; font: 600 clamp(1.55rem, 4vw, 2.35rem)/1.2 var(--serif); }
+        #tree-dedication p { margin: 7px 0 0; font-size: .9rem; color: #f1c9dd; }
 
         /* === 6. UI 控制区 === */
         #ui-controls {
@@ -171,17 +190,21 @@
         }
         #vinyl-record {
             width: 45px; height: 45px; border-radius: 50%;
+            padding: 0;
             background: repeating-radial-gradient(#1a1a1a 0, #1a1a1a 2px, #2a2a2a 3px, #2a2a2a 4px);
             border: 1px solid #888; box-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
             cursor: pointer; position: relative; transition: transform 0.3s;
         }
         #vinyl-record:hover { transform: scale(1.1); border-color: #fff; }
+        #music-upload { min-height: 44px; padding: 8px 12px; }
+        #music-status { display: none; max-width: 150px; margin: 0; color: var(--ivory); font-size: .8rem; text-align: center; }
+        #music-status:not(:empty) { display: block; }
         .spinning { animation: spin 5s linear infinite; }
         @keyframes spin { 100% { transform: rotate(360deg); } }
 
         /* Modal */
         #image-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 200; display: none; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s; }
-        #modal-img { max-width: 90%; max-height: 90%; border: 5px solid #fff; box-shadow: 0 0 30px rgba(0,0,0,0.5); }
+        #modal-img { width: min(90vw, 920px); height: min(84dvh, 820px); object-fit: contain; }
         #close-btn { position: absolute; top: 30px; right: 40px; color: #ccc; font-size: 50px; cursor: pointer; opacity: 0.6; transition: opacity 0.3s; }
         #close-btn:hover { opacity: 1; color: #fff; }
 
@@ -202,7 +225,7 @@
             }
             #ui-controls { bottom: calc(18px + env(safe-area-inset-bottom)); right: 14px; gap: 8px; }
             #ui-controls .action-btn { padding: 9px 12px; min-height: 44px; font-size: .8rem; }
-            #music-container { transform: scale(0.85); transform-origin: top right; right: 15px; top: 15px; }
+            #music-container { right: 15px; top: 15px; gap: 8px; }
         }
         @media (prefers-reduced-motion: reduce) {
             *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -237,6 +260,11 @@
     </div>
 
     <div id="scroll-container"></div>
+    <div id="orbit-photos" hidden></div>
+    <section id="tree-dedication" aria-labelledby="tree-dedication-title">
+        <h2 id="tree-dedication-title">圣诞预热</h2>
+        <p>好戏将在圣诞开场</p>
+    </section>
 
     <div id="ui-controls">
         <label class="action-btn">
@@ -268,14 +296,13 @@
         </div>
     </section>
 
-    <div id="music-container">
-        <div id="vinyl-record" onclick="toggleMusic()" title="Play/Pause"></div>
-        <label class="action-btn" style="font-size: 10px; padding: 6px 12px; margin-top: 8px; border:none; background: rgba(255,255,255,0.05);">
-            🎵 BGM
-            <input type="file" id="music-input" accept="audio/*" onchange="loadMusic(this)" style="display:none;">
-        </label>
+    <div id="music-container" inert>
+        <button type="button" id="vinyl-record" aria-label="播放音乐" aria-pressed="false"></button>
+        <button type="button" class="action-btn" id="music-upload">选音乐</button>
+        <input type="file" id="music-input" accept="audio/*,.mp3,.m4a,.wav" hidden>
+        <p id="music-status" role="status"></p>
     </div>
-    <audio id="bgm" loop></audio>
+    <audio id="bgm" preload="metadata" loop></audio>
 
     <div id="image-modal" onclick="closeModal()">
         <span id="close-btn">&times;</span>
@@ -322,7 +349,7 @@
 
 
     // === 2. Three.js 核心逻辑 ===
-    let scene, camera, renderer, particles, particleGeo, controls, particleGroup, secretMesh, starMesh;
+    let scene, camera, renderer, particles, particleGeo, controls, particleGroup, orbitGroup, starMesh;
     let snowSystem, snowGeo;
     let groundMesh, backlightMesh;
 
@@ -343,8 +370,19 @@
     let isTreeFormed = false;
 
     const savedData = { photos: [], music: null, name: null };
-    const photoPositions = []; const photoMeshes = []; const raycaster = new THREE.Raycaster(); const mouse = new THREE.Vector2();
-    let isPlaying = false; const audioEl = document.getElementById('bgm'); const vinylEl = document.getElementById('vinyl-record');
+    const photoMeshes = [];
+    const orbitLabels = [];
+    const orbitPhotoLayer = document.getElementById('orbit-photos');
+    const treeDedication = document.getElementById('tree-dedication');
+    const orbitWorldPosition = new THREE.Vector3();
+    const orbitScreenPosition = new THREE.Vector3();
+    const audioEl = document.getElementById('bgm');
+    const vinylEl = document.getElementById('vinyl-record');
+    const musicInput = document.getElementById('music-input');
+    const musicStatus = document.getElementById('music-status');
+    const musicTypes = { mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav' };
+    let musicReadVersion = 0;
+    let pendingMusic = null;
 
     let currentAlbumPage = 0; const itemsPerPage = 4;
     const camStart = { x: 0, y: -25, z: 45 };
@@ -401,14 +439,11 @@
         const startButton = document.getElementById('start-btn');
         if (startButton.disabled) return;
         startButton.disabled = true;
+        if (audioEl.hasAttribute('src')) playMusic();
         initThree();
         landing.style.opacity = 0;
         landing.style.pointerEvents = 'none';
         setTimeout(() => { landing.hidden = true; }, reducedMotion.matches ? 0 : 650);
-
-        if (audioEl.src) {
-            audioEl.play().then(() => { isPlaying = true; vinylEl.classList.add('spinning'); }).catch(() => {});
-        }
 
         gsap.to('#intro-text', { opacity: 1, duration: reducedMotion.matches ? 0 : .65 });
         gsap.to('#scroll-hint', { opacity: 1, duration: reducedMotion.matches ? 0 : .45 });
@@ -465,8 +500,8 @@
         const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
         const ctx = canvas.getContext('2d');
         const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-        gradient.addColorStop(0, 'rgba(255, 160, 209, 0.36)');
-        gradient.addColorStop(0.5, 'rgba(199, 108, 163, 0.1)');
+        gradient.addColorStop(0, 'rgba(255, 160, 209, 0.24)');
+        gradient.addColorStop(0.5, 'rgba(199, 108, 163, 0.07)');
         gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = gradient; ctx.fillRect(0, 0, 128, 128);
         return new THREE.CanvasTexture(canvas);
@@ -503,8 +538,6 @@
         controls.enabled = false;
         controls.target.set(0, 1.7, 0);
 
-        renderer.domElement.addEventListener('click', onMouseClick);
-        renderer.domElement.addEventListener('mousemove', onMouseMove);
         window.addEventListener('resize', onWindowResize);
 
         // 创建环境元素
@@ -608,7 +641,7 @@
 
         initSnow();
         createHeartTopper();
-        createSecretMessage();
+        createMemoryOrbit();
         restorePhotos();
 
         gsap.registerPlugin(ScrollTrigger);
@@ -653,10 +686,7 @@
                 starMesh.scale.set(heartSize, heartSize, 1);
                 if (!reducedMotion.matches) particleGroup.rotation.y = Math.PI * 2 * progress;
             },
-            onComplete: () => {
-                for (const mesh of photoMeshes) mesh.visible = true;
-                updateTreeControls();
-            }
+            onComplete: updateTreeControls
         });
     }
 
@@ -665,16 +695,18 @@
         if (ready === isTreeFormed) return;
         isTreeFormed = ready;
         controls.enabled = ready;
+        controls.maxPolarAngle = ready ? 1.79 : Math.PI;
         document.body.classList.toggle('tree-ready', ready);
         document.getElementById('ui-controls').style.display = ready ? 'flex' : 'none';
         const music = document.getElementById('music-container');
+        music.inert = !ready;
         music.style.opacity = ready ? '1' : '0';
         music.style.pointerEvents = ready ? 'auto' : 'none';
         if (!ready) setAlbumOpen(false);
     }
 
     function createGround() {
-        const geometry = new THREE.PlaneGeometry(60, 60);
+        const geometry = new THREE.PlaneGeometry(48, 48);
         const material = new THREE.MeshBasicMaterial({
             map: createGroundTexture(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
         });
@@ -768,29 +800,91 @@
 
     }
 
-    function createSecretMessage() {
-        const textCanvas = document.createElement('canvas'); const tCtx = textCanvas.getContext('2d');
-        textCanvas.width = 512; textCanvas.height = 128;
-        tCtx.font = 'bold 80px Arial'; tCtx.textAlign = 'center'; tCtx.textBaseline = 'middle';
-        tCtx.fillStyle = 'white'; tCtx.fillText('I ❤️ U', textCanvas.width / 2, textCanvas.height / 2);
-        let imgData; try { imgData = tCtx.getImageData(0, 0, textCanvas.width, textCanvas.height).data; } catch(e) { return; }
-        const textPos = []; const textColors = [];
-        for (let y = 0; y < textCanvas.height; y += 2) {
-            for (let x = 0; x < textCanvas.width; x += 2) {
-                if (imgData[(y * textCanvas.width + x) * 4 + 3] > 128) {
-                    const pX = (x - textCanvas.width / 2) * 0.04; const pZ = (y - textCanvas.height / 2) * 0.04;
-                    textPos.push(pX, -9.0, pZ);
-                    if (Math.abs(x - textCanvas.width / 2) < 50) textColors.push(1.0, 0.2, 0.4);
-                    else textColors.push(1.0, 1.0, 1.0);
-                }
-            }
+    function createMemoryOrbit() {
+        orbitGroup = new THREE.Group();
+        orbitGroup.visible = false;
+        scene.add(orbitGroup);
+        const path = [];
+        for (let i = 0; i <= 180; i++) {
+            path.push(memoryOrbitPosition(i / 180, new THREE.Vector3()));
         }
-        const textGeo = new THREE.BufferGeometry();
-        textGeo.setAttribute('position', new THREE.Float32BufferAttribute(textPos, 3));
-        textGeo.setAttribute('color', new THREE.Float32BufferAttribute(textColors, 3));
-        const textMaterial = new THREE.PointsMaterial({ size: 0.12, map: createGlowTexture(), transparent: true, opacity: 0, vertexColors: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false });
-        secretMesh = new THREE.Points(textGeo, textMaterial);
-        particleGroup.add(secretMesh);
+        const thread = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(path),
+            new THREE.LineBasicMaterial({ color: 0xe587bd, transparent: true, opacity: 0.28, depthWrite: false })
+        );
+        orbitGroup.add(thread);
+        for (const message of ['圣诞预热', '圣诞见']) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 384;
+            canvas.height = 118;
+            const ctx = canvas.getContext('2d');
+            ctx.font = 'bold 66px "Songti SC", SimSun, serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#fff0f7';
+            ctx.shadowColor = '#ff64b2';
+            ctx.shadowBlur = 17;
+            ctx.lineWidth = 5;
+            ctx.strokeStyle = '#35182f';
+            ctx.strokeText(message, 192, 61);
+            ctx.fillText(message, 192, 61);
+            const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+                map: new THREE.CanvasTexture(canvas), depthWrite: false, rotation: 0.13
+            }));
+            sprite.renderOrder = 2;
+            sprite.scale.set(4.15, 1.28, 1);
+            sprite.userData.message = message;
+            orbitLabels.push(sprite);
+            orbitGroup.add(sprite);
+        }
+        layoutMemoryOrbit();
+    }
+
+    function layoutMemoryOrbit() {
+        const middle = Math.ceil(photoMeshes.length / 2);
+        const items = [orbitLabels[0], ...photoMeshes.slice(0, middle), orbitLabels[1], ...photoMeshes.slice(middle)];
+        items.forEach((item, index) => {
+            const progress = (index + 1) / (items.length + 1);
+            memoryOrbitPosition(progress, item.position);
+            if (item.isSprite) item.scale.set(4.9 - progress, 1.5 - 0.3 * progress, 1);
+        });
+    }
+
+    function memoryOrbitPosition(progress, target) {
+        const y = THREE.MathUtils.lerp(-6.4, 6.6, progress);
+        const angle = 2.7 + progress * Math.PI * 3.2;
+        const radius = 8.6 * Math.pow(1 - (y + 8) / 19, 0.92) + 0.26;
+        return target.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+    }
+
+    function updateMemoryOrbit() {
+        orbitGroup.updateMatrixWorld();
+        camera.updateMatrixWorld();
+        const viewportWidth = renderer.domElement.clientWidth;
+        const viewportHeight = renderer.domElement.clientHeight;
+        const focalLength = viewportHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+        for (const item of [...orbitLabels, ...photoMeshes]) {
+            orbitWorldPosition.setFromMatrixPosition(item.matrixWorld);
+            const facing = (orbitWorldPosition.x * camera.position.x + orbitWorldPosition.z * camera.position.z)
+                / (Math.hypot(orbitWorldPosition.x, orbitWorldPosition.z) * Math.hypot(camera.position.x, camera.position.z) || 1);
+            const clarity = THREE.MathUtils.smoothstep(facing, -0.48, 0.5);
+            if (item.isSprite) {
+                item.material.opacity = THREE.MathUtils.lerp(0.30, 1, clarity);
+                continue;
+            }
+            const button = item.userData.button;
+            const distance = -orbitScreenPosition.copy(orbitWorldPosition).applyMatrix4(camera.matrixWorldInverse).z;
+            button.hidden = distance <= 0 || clarity < 0.17;
+            if (button.hidden) continue;
+            orbitScreenPosition.copy(orbitWorldPosition).project(camera);
+            const x = (orbitScreenPosition.x + 1) * viewportWidth / 2;
+            const y = (1 - orbitScreenPosition.y) * viewportHeight / 2;
+            const cardWidth = item.userData.width * focalLength / distance * (1 - (item.position.y + 6.4) * 0.022);
+            button.style.width = `${Math.max(44, cardWidth)}px`;
+            button.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) rotate(${facing * 0.12 - 0.14}rad)`;
+            button.style.opacity = THREE.MathUtils.lerp(0.35, 1, clarity);
+            button.style.zIndex = String(Math.round(1000 - distance * 10));
+        }
     }
 
     function updateAlbumUI() {
@@ -824,63 +918,52 @@
     function changeAlbumPage(delta) { currentAlbumPage += delta; updateAlbumUI(); }
 
     function restorePhotos() {
-        if (!savedData.photos) return;
-        savedData.photos.forEach(item => {
-            const img = new Image(); img.src = item.src;
-            img.onload = () => {
-                const texture = new THREE.Texture(img); texture.needsUpdate = true;
-                const mat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
-                const aspect = img.height / img.width; const geo = new THREE.PlaneGeometry(1.5, 1.5 * aspect);
-                const mesh = new THREE.Mesh(geo, mat);
-                mesh.visible = treeGrowth.value === 1;
-                mesh.position.set(item.pos.x, item.pos.y, item.pos.z);
-                mesh.lookAt(0, item.lookAt, 0);
-                particleGroup.add(mesh); photoMeshes.push(mesh);
-                photoPositions.push(new THREE.Vector3(item.pos.x, item.pos.y, item.pos.z));
-            };
+        savedData.photos.forEach((item, index) => {
+            const img = new Image();
+            img.onload = () => addOrbitPhoto(img, item.src, index);
+            img.src = item.src;
         });
         updateAlbumUI();
     }
 
     function uploadLocalPhoto(input) {
-        if (input.files && input.files[0]) {
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                compressImage(e.target.result, 800, 0.7, (compressedSrc) => {
-                    const img = new Image(); img.src = compressedSrc;
-                    img.onload = () => createPhotoMesh(img, compressedSrc);
-                });
-            };
-            reader.readAsDataURL(input.files[0]);
-        } input.value = '';
+        const file = input.files[0];
+        input.value = '';
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            compressImage(reader.result, 800, 0.7, src => {
+                const img = new Image();
+                img.onload = () => {
+                    const index = savedData.photos.length;
+                    savedData.photos.push({ src });
+                    addOrbitPhoto(img, src, index);
+                    currentAlbumPage = Math.floor(index / itemsPerPage);
+                    updateAlbumUI();
+                };
+                img.src = src;
+            });
+        };
+        reader.readAsDataURL(file);
     }
 
-    function createPhotoMesh(imageElem, base64Data) {
-        const texture = new THREE.Texture(imageElem); texture.needsUpdate = true;
-        const mat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
-        const aspect = imageElem.height / imageElem.width; const width = 1.8; const height = width * aspect;
-        const geo = new THREE.PlaneGeometry(width, height); const mesh = new THREE.Mesh(geo, mat);
-        let attempts = 0; let foundSlot = false; let positionData = null;
-        while (attempts < 100 && !foundSlot) {
-            attempts++;
-            const randomY = (Math.random() * 16) - 7;
-            const progress = (randomY + 8) / 19;
-            const radiusAtY = (1 - progress) * 9.5;
-            const finalRadius = radiusAtY + 1.2;
-            const randomAngle = Math.random() * Math.PI * 2;
-            const candidatePos = new THREE.Vector3(Math.cos(randomAngle) * finalRadius, randomY, Math.sin(randomAngle) * finalRadius);
-            let isOverlapping = false; const minDistance = width * 1.5;
-            for (const pos of photoPositions) { if (candidatePos.distanceTo(pos) < minDistance) { isOverlapping = true; break; } }
-            if (!isOverlapping) { positionData = { pos: candidatePos, lookAtY: randomY }; photoPositions.push(candidatePos); foundSlot = true; }
-        }
-        if (foundSlot) {
-            mesh.position.copy(positionData.pos); mesh.lookAt(0, positionData.lookAtY, 0);
-            particleGroup.add(mesh); photoMeshes.push(mesh);
-            if (base64Data) {
-                savedData.photos.push({ src: base64Data, pos: {x: positionData.pos.x, y: positionData.pos.y, z: positionData.pos.z}, lookAt: positionData.lookAtY });
-                currentAlbumPage = Math.ceil(savedData.photos.length / itemsPerPage) - 1; updateAlbumUI();
-            }
-        } else { alert("树上位置满了！Tree is full!"); }
+    function addOrbitPhoto(image, src, order) {
+        const anchor = new THREE.Object3D();
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'orbit-photo';
+        button.hidden = true;
+        button.setAttribute('aria-label', `放大树上的第 ${order + 1} 张照片`);
+        image.alt = '';
+        button.appendChild(image);
+        button.addEventListener('click', () => showModal(src));
+        orbitPhotoLayer.appendChild(button);
+
+        anchor.userData = { button, width: THREE.MathUtils.clamp(image.width / image.height * 3, 2.7, 3.9), order };
+        photoMeshes.push(anchor);
+        photoMeshes.sort((a, b) => a.userData.order - b.userData.order);
+        orbitGroup.add(anchor);
+        layoutMemoryOrbit();
     }
 
     function exportHTML() {
@@ -889,7 +972,7 @@
         const newScriptContent = `<script id="shared-data" type="application/json">${jsonData}<\/script>`;
         const newHTML = shareTemplate.replace(regex, () => newScriptContent);
         const blob = new Blob([newHTML], {type: 'text/html'}); const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = 'Our_Christmas_Tree.html'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        const a = document.createElement('a'); a.href = url; a.download = '圣诞预热-接力.html'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
         alert("文件已生成！\n\n发送给TA，TA打开后就能看到你的名字和照片！");
     }
 
@@ -911,14 +994,17 @@
 
         if(particleGroup && isTreeFormed && !reducedMotion.matches) {
             particleGroup.rotation.y += 0.002;
+            if (!modalIsOpen && !orbitPhotoLayer.matches(':hover, :focus-within')) {
+                orbitGroup.rotation.y += 0.0038;
+            }
         }
 
-        if (secretMesh && isTreeFormed) {
-            const isLookingUnder = camera.position.y < -1;
-            const targetOpacity = isLookingUnder ? 1 : 0;
-            secretMesh.material.opacity += (targetOpacity - secretMesh.material.opacity) * 0.1;
-            if(isLookingUnder) { const pulse = (Math.sin(Date.now() * 0.008) + 1) * 0.5; secretMesh.material.size = 0.12 + pulse * 0.05; }
-        } else if(secretMesh) { secretMesh.material.opacity = 0; }
+        const showDedication = isTreeFormed && controls.getPolarAngle() > 1.73;
+        const showOrbit = isTreeFormed && !showDedication;
+        treeDedication.classList.toggle('is-visible', showDedication);
+        orbitGroup.visible = showOrbit;
+        orbitPhotoLayer.hidden = !showOrbit;
+        if (showOrbit) updateMemoryOrbit();
 
         renderer.render(scene, camera);
     }
@@ -929,24 +1015,98 @@
         renderer.setSize(window.innerWidth, window.innerHeight);
         updateCamera(Math.min(currentScrollProgress / treeThreshold, 1));
     }
-    function loadMusic(input) { if (input.files && input.files[0]) { const reader = new FileReader(); reader.onload = function(e) { const bgmBase64 = e.target.result; audioEl.src = bgmBase64; savedData.music = bgmBase64; audioEl.play().then(() => { isPlaying = true; vinylEl.classList.add('spinning'); }).catch(e => console.log("Autoplay blocked")); }; reader.readAsDataURL(input.files[0]); } }
-    function toggleMusic() { if (!audioEl.src) { alert("请先上传音乐！"); return; } if (audioEl.paused) { audioEl.play(); isPlaying = true; vinylEl.classList.add('spinning'); } else { audioEl.pause(); isPlaying = false; vinylEl.classList.remove('spinning'); } }
-    function onMouseClick(event) { if (!isTreeFormed) return; mouse.x = (event.clientX / window.innerWidth) * 2 - 1; mouse.y = -(event.clientY / window.innerHeight) * 2 + 1; raycaster.setFromCamera(mouse, camera); const intersects = raycaster.intersectObjects(photoMeshes); if (intersects.length > 0) showModal(intersects[0].object.material.map.image.src); }
-
-    let lastRaycastTime = 0;
-    function onMouseMove(event) {
-        if (!isTreeFormed) return;
-        mouse.x = (event.clientX / window.innerWidth) * 2 - 1; mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
-        const now = Date.now();
-        if (now - lastRaycastTime > 100) {
-            lastRaycastTime = now; raycaster.setFromCamera(mouse, camera);
-            const intersects = raycaster.intersectObjects(photoMeshes);
-            document.body.style.cursor = intersects.length > 0 ? 'pointer' : 'default';
+    document.getElementById('music-upload').addEventListener('click', () => musicInput.click());
+    musicInput.addEventListener('change', loadMusic);
+    vinylEl.addEventListener('click', () => {
+        if (!audioEl.hasAttribute('src')) {
+            musicStatus.textContent = '点「选音乐」，建议用 MP3。';
+        } else if (audioEl.paused) {
+            playMusic();
+        } else {
+            audioEl.pause();
         }
+    });
+
+    function loadMusic() {
+        const file = musicInput.files[0];
+        musicInput.value = '';
+        if (!file) return;
+        const version = ++musicReadVersion;
+        const extension = file.name.split('.').pop().toLowerCase();
+        const type = musicTypes[extension] || file.type;
+        if (!type || !audioEl.canPlayType(type)) {
+            musicStatus.textContent = '这个格式无法播放，请换 MP3 文件。';
+            return;
+        }
+        const reader = new FileReader();
+        musicStatus.textContent = '正在读取音乐…';
+        reader.onload = () => {
+            if (version !== musicReadVersion) return;
+            pendingMusic = reader.result;
+            audioEl.src = pendingMusic;
+            playMusic();
+        };
+        reader.onerror = () => {
+            if (version === musicReadVersion) musicStatus.textContent = '读不到这个文件，请重新选择。';
+        };
+        reader.readAsDataURL(file.slice(0, file.size, type));
     }
 
-    function showModal(src) { const modal = document.getElementById('image-modal'); const img = document.getElementById('modal-img'); img.src = src; modal.style.display = 'flex'; setTimeout(() => modal.style.opacity = 1, 10); }
-    function closeModal() { const modal = document.getElementById('image-modal'); modal.style.opacity = 0; setTimeout(() => modal.style.display = 'none', 300); }
+    function playMusic() {
+        audioEl.play().catch(error => {
+            if (error.name === 'NotAllowedError') musicStatus.textContent = '点唱片开始播放。';
+        });
+    }
+
+    audioEl.addEventListener('loadedmetadata', () => {
+        if (pendingMusic !== audioEl.currentSrc) return;
+        savedData.music = pendingMusic;
+        pendingMusic = null;
+    });
+    audioEl.addEventListener('error', () => {
+        musicStatus.textContent = '这个文件无法播放，请换 MP3。';
+        if (!pendingMusic) return;
+        pendingMusic = null;
+        if (savedData.music) audioEl.src = savedData.music;
+        else audioEl.removeAttribute('src');
+    });
+    audioEl.addEventListener('playing', () => {
+        vinylEl.classList.add('spinning');
+        vinylEl.setAttribute('aria-pressed', 'true');
+        vinylEl.setAttribute('aria-label', '暂停音乐');
+        musicStatus.textContent = '';
+    });
+    audioEl.addEventListener('pause', () => {
+        vinylEl.classList.remove('spinning');
+        vinylEl.setAttribute('aria-pressed', 'false');
+        vinylEl.setAttribute('aria-label', '播放音乐');
+    });
+
+    let modalIsOpen = false;
+    let modalHideTimeout;
+    const imageModal = document.getElementById('image-modal');
+    const modalImg = document.getElementById('modal-img');
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && modalIsOpen) closeModal();
+    });
+
+    function showModal(src) {
+        clearTimeout(modalHideTimeout);
+        modalIsOpen = true;
+        modalImg.src = src;
+        imageModal.style.display = 'flex';
+        imageModal.style.pointerEvents = 'auto';
+        requestAnimationFrame(() => { if (modalIsOpen) imageModal.style.opacity = '1'; });
+    }
+
+    function closeModal() {
+        modalIsOpen = false;
+        imageModal.style.opacity = '0';
+        imageModal.style.pointerEvents = 'none';
+        clearTimeout(modalHideTimeout);
+        modalHideTimeout = setTimeout(() => { imageModal.style.display = 'none'; }, 300);
+    }
 </script>
 </body>
 </html>
