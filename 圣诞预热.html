@@ -117,23 +117,17 @@
         canvas.tree-canvas { touch-action: pan-y !important; }
         #orbit-photos { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
         .orbit-photo {
-            position: absolute; top: 0; left: 0; min-width: 44px; min-height: 38px;
-            padding: 3px 3px 5px; border: 1px solid #f9c9e4; border-radius: 3px;
-            background: #251326; box-shadow: 0 0 14px #f58ec54a;
+            position: absolute; top: 0; left: 0; min-width: 44px; min-height: 44px;
+            display: grid; place-items: center; padding: 0; border: 0;
+            background: transparent; box-shadow: none;
             pointer-events: auto; touch-action: manipulation; transition: none;
         }
-        .orbit-photo:hover { box-shadow: 0 0 18px #f58ec5a8; }
-        .orbit-photo img { display: block; width: 100%; border-radius: 1px; pointer-events: none; }
-        #tree-dedication {
-            position: fixed; z-index: 5; left: 50%; bottom: clamp(82px, 13vh, 145px);
-            transform: translateX(-50%); width: max-content; max-width: calc(100% - 28px);
-            text-align: center; color: #ffe3f1; pointer-events: none;
-            opacity: 0; visibility: hidden; transition: opacity .25s, visibility .25s;
-            text-shadow: 0 2px 12px #100711, 0 0 18px #f486b875;
+        .orbit-photo:hover { box-shadow: none; }
+        .orbit-photo img {
+            display: block; width: 100%; border-radius: 2px; pointer-events: none;
+            outline: 1px solid #f9c9e4b3; box-shadow: 0 0 14px #f58ec54a;
         }
-        #tree-dedication.is-visible { opacity: 1; visibility: visible; }
-        #tree-dedication h2 { margin: 0; font: 600 clamp(1.55rem, 4vw, 2.35rem)/1.2 var(--serif); }
-        #tree-dedication p { margin: 7px 0 0; font-size: .9rem; color: #f1c9dd; }
+        .orbit-photo:hover img { box-shadow: 0 0 18px #f58ec5a8; }
 
         /* === 6. UI 控制区 === */
         #ui-controls {
@@ -261,10 +255,6 @@
 
     <div id="scroll-container"></div>
     <div id="orbit-photos" hidden></div>
-    <section id="tree-dedication" aria-labelledby="tree-dedication-title">
-        <h2 id="tree-dedication-title">圣诞预热</h2>
-        <p>好戏将在圣诞开场</p>
-    </section>
 
     <div id="ui-controls">
         <label class="action-btn">
@@ -349,7 +339,7 @@
 
 
     // === 2. Three.js 核心逻辑 ===
-    let scene, camera, renderer, particles, particleGeo, controls, particleGroup, orbitGroup, starMesh;
+    let scene, camera, renderer, particles, particleGeo, controls, particleGroup, orbitGroup, secretMesh, starMesh;
     let snowSystem, snowGeo;
     let groundMesh, backlightMesh;
 
@@ -373,7 +363,6 @@
     const photoMeshes = [];
     const orbitLabels = [];
     const orbitPhotoLayer = document.getElementById('orbit-photos');
-    const treeDedication = document.getElementById('tree-dedication');
     const orbitWorldPosition = new THREE.Vector3();
     const orbitScreenPosition = new THREE.Vector3();
     const audioEl = document.getElementById('bgm');
@@ -500,8 +489,8 @@
         const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
         const ctx = canvas.getContext('2d');
         const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-        gradient.addColorStop(0, 'rgba(255, 160, 209, 0.24)');
-        gradient.addColorStop(0.5, 'rgba(199, 108, 163, 0.07)');
+        gradient.addColorStop(0, 'rgba(255, 160, 209, 0.36)');
+        gradient.addColorStop(0.5, 'rgba(199, 108, 163, 0.1)');
         gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = gradient; ctx.fillRect(0, 0, 128, 128);
         return new THREE.CanvasTexture(canvas);
@@ -641,6 +630,7 @@
 
         initSnow();
         createHeartTopper();
+        createSecretMessage();
         createMemoryOrbit();
         restorePhotos();
 
@@ -695,7 +685,8 @@
         if (ready === isTreeFormed) return;
         isTreeFormed = ready;
         controls.enabled = ready;
-        controls.maxPolarAngle = ready ? 1.79 : Math.PI;
+        orbitGroup.visible = ready;
+        orbitPhotoLayer.hidden = !ready;
         document.body.classList.toggle('tree-ready', ready);
         document.getElementById('ui-controls').style.display = ready ? 'flex' : 'none';
         const music = document.getElementById('music-container');
@@ -706,7 +697,7 @@
     }
 
     function createGround() {
-        const geometry = new THREE.PlaneGeometry(48, 48);
+        const geometry = new THREE.PlaneGeometry(60, 60);
         const material = new THREE.MeshBasicMaterial({
             map: createGroundTexture(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
         });
@@ -798,6 +789,36 @@
         starMesh.scale.set(0,0,0);
         particleGroup.add(starMesh);
 
+    }
+
+    function createSecretMessage() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 768;
+        canvas.height = 248;
+        const ctx = canvas.getContext('2d');
+        ctx.beginPath();
+        ctx.roundRect(7, 7, 754, 234, 28);
+        ctx.fillStyle = '#190d20f0';
+        ctx.fill();
+        ctx.strokeStyle = '#eb9ac3';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffcfeb';
+        ctx.font = 'bold 94px "Microsoft YaHei", sans-serif';
+        ctx.fillText('圣诞预热', 384, 85);
+        ctx.fillStyle = '#fff1f7';
+        ctx.font = '48px "Microsoft YaHei", sans-serif';
+        ctx.fillText('好戏将在圣诞开场', 384, 177);
+
+        secretMesh = new THREE.Sprite(new THREE.SpriteMaterial({
+            map: new THREE.CanvasTexture(canvas), opacity: 0, depthTest: false, depthWrite: false
+        }));
+        secretMesh.position.set(0, -9.3, 0);
+        secretMesh.scale.set(13, 4.2, 1);
+        secretMesh.renderOrder = 5;
+        scene.add(secretMesh);
     }
 
     function createMemoryOrbit() {
@@ -999,12 +1020,13 @@
             }
         }
 
-        const showDedication = isTreeFormed && controls.getPolarAngle() > 1.73;
-        const showOrbit = isTreeFormed && !showDedication;
-        treeDedication.classList.toggle('is-visible', showDedication);
-        orbitGroup.visible = showOrbit;
-        orbitPhotoLayer.hidden = !showOrbit;
-        if (showOrbit) updateMemoryOrbit();
+        if (isTreeFormed) updateMemoryOrbit();
+
+        if (secretMesh && isTreeFormed) {
+            const isLookingUnder = camera.position.y < -1;
+            const targetOpacity = isLookingUnder ? 1 : 0;
+            secretMesh.material.opacity += (targetOpacity - secretMesh.material.opacity) * 0.1;
+        } else if(secretMesh) { secretMesh.material.opacity = 0; }
 
         renderer.render(scene, camera);
     }
