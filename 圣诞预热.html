@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#08131c">
+    <title>一份圣诞礼物</title>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.9.1/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.9.1/ScrollTrigger.min.js"></script>
+
+    <style>
+        /* === 1. 全局重置 === */
+        * { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        :root {
+            --night: #08131c;
+            --ivory: #fff1d7;
+            --gold: #e2c28a;
+            --serif: "Songti SC", "Noto Serif CJK SC", SimSun, Georgia, serif;
+            scrollbar-width: none;
+        }
+        body {
+            margin: 0; overflow-x: hidden;
+            font-family: system-ui, sans-serif;
+            height: 100vh; width: 100%;
+            user-select: none;
+            background: #000;
+        }
+        body:has(#landing-page:not([hidden])) { overflow: hidden; }
+
+        /* === 2. 独立背景层 === */
+        #fixed-background {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            /* 保持中心高光，增强舞台感 */
+            background: radial-gradient(ellipse at 50% 57%, #18101c 0%, #0b0811 47%, #05050b 100%);
+            z-index: -10;
+        }
+        #bg-canvas {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -5; pointer-events: none;
+        }
+
+        /* === 3. 封面 === */
+        #landing-page {
+            position: fixed; inset: 0; z-index: 100; isolation: isolate;
+            display: grid; place-items: center; overflow: auto; padding: 24px;
+            background: radial-gradient(ellipse at 50% 66%, #18302e 0%, var(--night) 48%, #04080f 90%);
+            transition: opacity 650ms;
+        }
+        #landing-page::before {
+            content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+            background-image:
+                radial-gradient(circle at 19% 19%, #e2c28ab3 0 1px, transparent 2px),
+                radial-gradient(circle at 71% 62%, #dce6e088 0 1px, transparent 2px),
+                radial-gradient(circle at 46% 38%, #a3b8bd77 0 .6px, transparent 1.5px);
+            background-size: 173px 187px, 239px 167px, 101px 113px;
+            mask-image: linear-gradient(#000, #0008 63%, transparent);
+        }
+        .cover-tree {
+            pointer-events: none; z-index: -1; position: absolute; bottom: -6%; left: 50%;
+            translate: -50% 0; width: min(77vw, 600px); height: min(79vh, 650px);
+            background: linear-gradient(180deg, #3e685c 0%, #193d38 49%, #0c2026 100%);
+            opacity: .57;
+            clip-path: polygon(50% 0, 64% 25%, 59% 24%, 74% 48%, 67% 47%, 88% 72%, 78% 70%, 100% 96%, 53% 91%, 53% 100%, 47% 100%, 47% 91%, 0 96%, 22% 70%, 12% 72%, 33% 47%, 26% 48%, 41% 24%, 36% 25%);
+        }
+        .cover-card {
+            width: min(100%, 520px); margin: auto; padding: clamp(34px, 7vw, 64px) clamp(18px, 5vw, 42px);
+            text-align: center; background: #09151eec; border: 1px solid #b8905877;
+            outline: 1px solid #b8905836; outline-offset: -8px;
+            box-shadow: 0 20px 85px #02070baa;
+        }
+        .cover-seal { display: block; color: var(--gold); font-size: 29px; line-height: 1; margin-bottom: 20px; }
+        #landing-title {
+            margin: 0; color: var(--ivory); font: 600 clamp(2rem, 6vw, 3.6rem)/1.15 var(--serif);
+            text-wrap: balance; overflow-wrap: anywhere;
+        }
+        .cover-name { display: block; max-width: 250px; margin: 26px auto 18px; color: #d6cbb8; font-size: .875rem; }
+        #username-input {
+            display: block; margin-top: 8px; padding: 10px 12px; width: 100%; min-height: 44px;
+            border: 1px solid #87765c; border-radius: 3px; text-align: center;
+            background: #050c12; color: var(--ivory); font: inherit; font-size: 1rem;
+        }
+        #start-btn { margin-top: 10px; min-height: 44px; padding: 11px 25px; box-shadow: none; font-size: 1rem; background: var(--gold); }
+        #landing-page.is-gift #start-btn { margin-top: 30px; }
+        :focus-visible { outline: 2px solid var(--ivory); outline-offset: 3px; }
+        button {
+            padding: 15px 50px; font-size: 18px;
+            background: linear-gradient(135deg, #c5a059 0%, #e6c86e 100%);
+            border: none; cursor: pointer; color: #2b1d0e; font-weight: bold; letter-spacing: 1px;
+            border-radius: 50px; transition: transform 0.2s, box-shadow 0.2s;
+            box-shadow: 0 0 20px rgba(197, 160, 89, 0.3);
+        }
+        button:hover { transform: scale(1.03); box-shadow: 0 0 30px rgba(197, 160, 89, 0.5); }
+
+        /* === 4. 滚动提示 === */
+        #scroll-hint {
+            position: fixed; bottom: 40px; left: 50%; transform: translateX(-50%);
+            color: rgba(255,255,255,0.5); font-size: 40px; z-index: 10; opacity: 0;
+            pointer-events: none;
+            display: flex; flex-direction: column; align-items: center;
+        }
+        #scroll-hint span { font-size: .9rem; margin-bottom: 5px; color: var(--ivory); white-space: nowrap; }
+
+        /* === 5. 文字动画 === */
+        #intro-text { position: fixed; top: 45%; left: 50%; transform: translate(-50%, -50%); text-align: center; width: 100%; pointer-events: none; opacity: 0; z-index: 10; }
+        .gold-text {
+            color: var(--ivory); font: 500 clamp(2.1rem, 7.5vw, 4.5rem)/1.15 var(--serif);
+            text-shadow: 0 2px 22px #f9dca65c;
+        }
+        #display-name { margin: 12px auto 0; max-width: 85%; font-size: clamp(1.25rem, 4vw, 2.4rem); overflow-wrap: anywhere; }
+
+        canvas { position: fixed; top: 0; left: 0; z-index: 1; outline: none; pointer-events: auto; }
+        #scroll-container { height: 185vh; }
+        canvas.tree-canvas { touch-action: pan-y !important; }
+
+        /* === 6. UI 控制区 === */
+        #ui-controls {
+            position: fixed; bottom: 30px; right: 30px; z-index: 20;
+            display: none; animation: fadeIn 1s; flex-direction: column; gap: 15px; align-items: flex-end;
+        }
+        .action-btn {
+            background: rgba(30, 30, 30, 0.6); border: 1px solid #666; color: #ccc;
+            padding: 12px 25px; cursor: pointer; border-radius: 30px;
+            font-size: 14px; display: flex; align-items: center; gap: 10px;
+            transition: all 0.3s; width: fit-content; backdrop-filter: blur(5px);
+        }
+        .action-btn:hover { background: #d4af37; color: #000; border-color: #d4af37; }
+        .save-btn { border-color: #a58c64; color: var(--gold); }
+
+        /* === 7. 相册 UI === */
+        #album-frame {
+            position: fixed; top: 20px; left: 20px; width: 280px;
+            background: #09151ef5;
+            border: 1px solid #a18659aa; border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            z-index: 60; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .25s;
+            display: flex; flex-direction: column; align-items: center; padding: 15px;
+            backdrop-filter: blur(10px);
+        }
+        .tree-ready #album-frame { opacity: 1; visibility: visible; pointer-events: auto; }
+        .album-heading { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-bottom: 12px; }
+        #album-header { margin: 0; color: var(--ivory); font: 500 1.2rem var(--serif); }
+        #album-toggle, #album-close { display: none; }
+        #album-empty { margin: 6px 0; color: #d6cbb8; font-size: .875rem; }
+        #album-grid {
+            display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+            gap: 6px; width: 100%; aspect-ratio: 1/1;
+        }
+        .album-slot {
+            background: #17242b; border: 1px solid #8d7654; border-radius: 2px;
+            padding: 3px 3px 7px; width: 100%; min-width: 0; min-height: 0; box-shadow: none;
+            position: relative; overflow: hidden; cursor: pointer;
+            transition: transform 0.3s, border-color 0.3s;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .album-slot:hover { transform: none; border-color: var(--ivory); box-shadow: none; }
+        .album-slot img { width: 100%; height: 100%; object-fit: cover; display: none; }
+        #album-controls { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 12px; color: var(--gold); font-size: .875rem; }
+        .nav-btn { background: transparent; border: 1px solid #87765c; color: var(--ivory); width: 44px; height: 44px; padding: 0; border-radius: 50%; box-shadow: none; }
+        .nav-btn:disabled { opacity: .45; cursor: default; }
+        .nav-btn:hover { background: #a1887f; color: #1a0f0a; }
+
+        /* === 8. 音乐播放器 === */
+        #music-container {
+            position: fixed; top: 20px; right: 20px; z-index: 50;
+            display: flex; flex-direction: column; align-items: center; gap: 10px;
+            opacity: 0; pointer-events: none; transition: opacity 0.8s;
+        }
+        #vinyl-record {
+            width: 45px; height: 45px; border-radius: 50%;
+            background: repeating-radial-gradient(#1a1a1a 0, #1a1a1a 2px, #2a2a2a 3px, #2a2a2a 4px);
+            border: 1px solid #888; box-shadow: 0 0 10px rgba(255, 255, 255, 0.1);
+            cursor: pointer; position: relative; transition: transform 0.3s;
+        }
+        #vinyl-record:hover { transform: scale(1.1); border-color: #fff; }
+        .spinning { animation: spin 5s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        /* Modal */
+        #image-modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 200; display: none; justify-content: center; align-items: center; opacity: 0; transition: opacity 0.3s; }
+        #modal-img { max-width: 90%; max-height: 90%; border: 5px solid #fff; box-shadow: 0 0 30px rgba(0,0,0,0.5); }
+        #close-btn { position: absolute; top: 30px; right: 40px; color: #ccc; font-size: 50px; cursor: pointer; opacity: 0.6; transition: opacity 0.3s; }
+        #close-btn:hover { opacity: 1; color: #fff; }
+
+        @media (max-width: 768px) {
+            #album-frame {
+                top: auto; left: 50%; transform: translateX(-50%); width: min(440px, calc(100% - 24px));
+                bottom: calc(14px + env(safe-area-inset-bottom)); max-height: 82dvh; overflow: auto;
+            }
+            .tree-ready #album-frame { opacity: 0; visibility: hidden; pointer-events: none; }
+            .tree-ready #album-frame.is-open { opacity: 1; visibility: visible; pointer-events: auto; }
+            #album-grid { aspect-ratio: 1.25; }
+            #album-close, .tree-ready #album-toggle { display: inline-flex; }
+            #album-toggle, #album-close { align-items: center; justify-content: center; min-height: 44px; }
+            #album-close { min-width: 44px; padding: 0; background: transparent; color: var(--ivory); box-shadow: none; }
+            #album-toggle {
+                position: fixed; bottom: calc(18px + env(safe-area-inset-bottom)); left: 14px; z-index: 20;
+                padding: 0 12px; font-size: .875rem; background: #101e27; color: var(--ivory); border: 1px solid #8f7957; box-shadow: none;
+            }
+            #ui-controls { bottom: calc(18px + env(safe-area-inset-bottom)); right: 14px; gap: 8px; }
+            #ui-controls .action-btn { padding: 9px 12px; min-height: 44px; font-size: .8rem; }
+            #music-container { transform: scale(0.85); transform-origin: top right; right: 15px; top: 15px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="fixed-background"></div>
+    <canvas id="bg-canvas"></canvas>
+
+    <div id="landing-page">
+        <div class="cover-tree" aria-hidden="true"></div>
+        <form class="cover-card" id="cover-form">
+            <span class="cover-seal" aria-hidden="true">✦</span>
+            <h1 id="landing-title">一份圣诞礼物</h1>
+            <label class="cover-name" id="recipient-field">收礼人的名字
+                <input type="text" id="username-input" maxlength="40" placeholder="写下 TA 的名字">
+            </label>
+            <button id="start-btn" type="submit">打开礼物</button>
+        </form>
+    </div>
+
+    <div id="intro-text">
+        <div class="gold-text">Merry Christmas</div>
+        <div class="gold-text" id="display-name"></div>
+    </div>
+
+    <div id="scroll-hint">
+        <span>向下滑，看圣诞树长出来</span>
+        <span aria-hidden="true">↓</span>
+    </div>
+
+    <div id="scroll-container"></div>
+
+    <div id="ui-controls">
+        <label class="action-btn">
+            挂照片
+            <input type="file" id="file-input" accept="image/*" onchange="uploadLocalPhoto(this)" style="display:none">
+        </label>
+        <button class="action-btn save-btn" onclick="exportHTML()">
+            生成接力文件
+        </button>
+    </div>
+
+    <button type="button" id="album-toggle" aria-controls="album-frame" aria-expanded="false">打开相册</button>
+    <section id="album-frame" aria-labelledby="album-header">
+        <div class="album-heading">
+            <h2 id="album-header">我们的回忆</h2>
+            <button type="button" id="album-close" aria-label="关闭相册">×</button>
+        </div>
+        <p id="album-empty" hidden>挂一张照片，留下此刻。</p>
+        <div id="album-grid">
+            <button type="button" class="album-slot" id="slot-0" hidden><img alt=""></button>
+            <button type="button" class="album-slot" id="slot-1" hidden><img alt=""></button>
+            <button type="button" class="album-slot" id="slot-2" hidden><img alt=""></button>
+            <button type="button" class="album-slot" id="slot-3" hidden><img alt=""></button>
+        </div>
+        <div id="album-controls">
+            <button class="nav-btn" id="prev-btn" onclick="changeAlbumPage(-1)" aria-label="上一页">&lt;</button>
+            <span id="page-indicator">1 / 1</span>
+            <button class="nav-btn" id="next-btn" onclick="changeAlbumPage(1)" aria-label="下一页">&gt;</button>
+        </div>
+    </section>
+
+    <div id="music-container">
+        <div id="vinyl-record" onclick="toggleMusic()" title="Play/Pause"></div>
+        <label class="action-btn" style="font-size: 10px; padding: 6px 12px; margin-top: 8px; border:none; background: rgba(255,255,255,0.05);">
+            🎵 BGM
+            <input type="file" id="music-input" accept="audio/*" onchange="loadMusic(this)" style="display:none;">
+        </label>
+    </div>
+    <audio id="bgm" loop></audio>
+
+    <div id="image-modal" onclick="closeModal()">
+        <span id="close-btn">&times;</span>
+        <img id="modal-img" src="" alt="Full View">
+    </div>
+
+    <script id="shared-data" type="application/json">{"photos": [], "music": null, "name": null}</script>
+
+<script>
+    // === 1. 2D 背景 (仅星星) ===
+    const bgCanvas = document.getElementById('bg-canvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    let bgStars = []; const numBgStars = 200;
+
+    function initBackground() {
+        bgCanvas.width = window.innerWidth;
+        bgCanvas.height = window.innerHeight;
+        bgStars = [];
+        for (let i = 0; i < numBgStars; i++) {
+            bgStars.push({
+                x: Math.random() * bgCanvas.width,
+                y: Math.random() * bgCanvas.height,
+                radius: Math.random() * 1.5,
+                alpha: Math.random(),
+                phase: Math.random() * Math.PI * 2
+            });
+        }
+    }
+
+    function animateBackground() {
+        bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height);
+        for (const p of bgStars) {
+            p.phase += 0.005;
+            const flicker = 0.5 + Math.sin(p.phase) * 0.3;
+            bgCtx.beginPath();
+            bgCtx.fillStyle = `rgba(255, 255, 255, ${p.alpha * flicker})`;
+            bgCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+            bgCtx.fill();
+        }
+        requestAnimationFrame(animateBackground);
+    }
+    window.addEventListener('resize', initBackground);
+    initBackground(); animateBackground();
+
+
+    // === 2. Three.js 核心逻辑 ===
+    let scene, camera, renderer, particles, particleGeo, controls, particleGroup, secretMesh, starMesh;
+    let snowSystem, snowGeo;
+    let groundMesh, backlightMesh;
+
+    const isMobile = window.innerWidth < 768;
+    const particleCount = isMobile ? 36000 : 76000;
+    let currentScrollProgress = 0;
+    const treeThreshold = 0.97;
+    const treeGrowth = { value: 0 };
+    const sparkleTime = { value: 0 };
+    let treeStarted = false;
+    let shareTemplate;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const albumMedia = window.matchMedia('(max-width: 768px)');
+    const albumFrame = document.getElementById('album-frame');
+    const albumToggle = document.getElementById('album-toggle');
+    const albumClose = document.getElementById('album-close');
+
+    let isTreeFormed = false;
+
+    const savedData = { photos: [], music: null, name: null };
+    const photoPositions = []; const photoMeshes = []; const raycaster = new THREE.Raycaster(); const mouse = new THREE.Vector2();
+    let isPlaying = false; const audioEl = document.getElementById('bgm'); const vinylEl = document.getElementById('vinyl-record');
+
+    let currentAlbumPage = 0; const itemsPerPage = 4;
+    const camStart = { x: 0, y: -25, z: 45 };
+    const camEnd = { x: 0, y: 0, z: 27 };
+
+    window.onload = function() {
+        shareTemplate = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        try {
+            const sharedJson = document.getElementById('shared-data').textContent;
+            const data = JSON.parse(sharedJson);
+            if (data.photos && Array.isArray(data.photos)) savedData.photos = data.photos;
+            if (data.music) { savedData.music = data.music; audioEl.src = data.music; }
+            if (data.name) { savedData.name = data.name; }
+
+            if (savedData.name) {
+                document.getElementById('recipient-field').hidden = true;
+                document.getElementById('landing-page').classList.add('is-gift');
+                document.getElementById('landing-title').textContent = '给 ' + savedData.name;
+            }
+        } catch (e) { console.log("New session."); }
+        updateAlbumUI();
+    };
+
+    document.getElementById('cover-form').addEventListener('submit', event => {
+        event.preventDefault();
+        startJourney();
+    });
+
+    function setAlbumOpen(open, restoreFocus = false) {
+        albumFrame.classList.toggle('is-open', open);
+        albumToggle.setAttribute('aria-expanded', String(open));
+        albumToggle.textContent = open ? '关闭相册' : '打开相册';
+        if (open) albumClose.focus();
+        else if (restoreFocus) albumToggle.focus();
+    }
+
+    albumToggle.addEventListener('click', () => setAlbumOpen(albumToggle.getAttribute('aria-expanded') === 'false', true));
+    albumClose.addEventListener('click', () => setAlbumOpen(false, true));
+    albumMedia.addEventListener('change', () => setAlbumOpen(false));
+    albumFrame.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && albumMedia.matches) setAlbumOpen(false, true);
+    });
+
+    function startJourney() {
+        let name;
+        if (savedData.name) name = savedData.name;
+        else {
+            name = document.getElementById('username-input').value.trim() || '亲爱的朋友';
+            savedData.name = name;
+        }
+        document.getElementById('display-name').innerText = name;
+
+        const landing = document.getElementById('landing-page');
+        const startButton = document.getElementById('start-btn');
+        if (startButton.disabled) return;
+        startButton.disabled = true;
+        initThree();
+        landing.style.opacity = 0;
+        landing.style.pointerEvents = 'none';
+        setTimeout(() => { landing.hidden = true; }, reducedMotion.matches ? 0 : 650);
+
+        if (audioEl.src) {
+            audioEl.play().then(() => { isPlaying = true; vinylEl.classList.add('spinning'); }).catch(() => {});
+        }
+
+        gsap.to('#intro-text', { opacity: 1, duration: reducedMotion.matches ? 0 : .65 });
+        gsap.to('#scroll-hint', { opacity: 1, duration: reducedMotion.matches ? 0 : .45 });
+    }
+
+    function compressImage(imgSrc, maxWidth, quality, callback) {
+        const img = new Image(); img.src = imgSrc;
+        img.onload = () => {
+            const canvas = document.createElement('canvas'); const ctx = canvas.getContext('2d');
+            let width = img.width; let height = img.height;
+            if (width > maxWidth) { height *= maxWidth / width; width = maxWidth; }
+            canvas.width = width; canvas.height = height;
+            ctx.drawImage(img, 0, 0, width, height);
+            const compressedData = canvas.toDataURL('image/jpeg', quality);
+            callback(compressedData);
+        };
+    }
+
+    function createGlowTexture() {
+        const canvas = document.createElement('canvas'); canvas.width = 32; canvas.height = 32;
+        const ctx = canvas.getContext('2d');
+        const gradient = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+        gradient.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+        gradient.addColorStop(0.4, 'rgba(255, 255, 255, 0.3)');
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = gradient; ctx.fillRect(0, 0, 32, 32);
+        return new THREE.CanvasTexture(canvas);
+    }
+
+    function createParticleAtlas() {
+        const canvas = document.createElement('canvas');
+        canvas.width = 128;
+        canvas.height = 32;
+        const ctx = canvas.getContext('2d');
+        const glow = ctx.createRadialGradient(16, 16, 0, 16, 16, 15);
+        glow.addColorStop(0, '#fff');
+        glow.addColorStop(.32, '#ffffffa0');
+        glow.addColorStop(1, '#ffffff00');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 32, 32);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 24px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ['+', '*', '.'].forEach((glyph, index) => ctx.fillText(glyph, 48 + index * 32, 17));
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.generateMipmaps = false;
+        texture.minFilter = THREE.LinearFilter;
+        return texture;
+    }
+
+    // --- 创建渐变光盘贴图 (用于地面) ---
+    function createGroundTexture() {
+        const canvas = document.createElement('canvas'); canvas.width = 128; canvas.height = 128;
+        const ctx = canvas.getContext('2d');
+        const gradient = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+        gradient.addColorStop(0, 'rgba(255, 160, 209, 0.36)');
+        gradient.addColorStop(0.5, 'rgba(199, 108, 163, 0.1)');
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = gradient; ctx.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(canvas);
+    }
+
+    // --- 创建氛围背光贴图 ---
+    function createBacklightTexture() {
+        const canvas = document.createElement('canvas'); canvas.width = 256; canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+        const gradient = ctx.createRadialGradient(128, 128, 0, 128, 128, 128);
+        gradient.addColorStop(0, 'rgba(164, 97, 149, 0.14)');
+        gradient.addColorStop(0.6, 'rgba(94, 68, 134, 0.04)');
+        gradient.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = gradient; ctx.fillRect(0, 0, 256, 256);
+        return new THREE.CanvasTexture(canvas);
+    }
+
+    function initThree() {
+        scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x0a1015, 0.02);
+
+        camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(camStart.x, camStart.y, camStart.z);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.domElement.classList.add('tree-canvas');
+        document.body.appendChild(renderer.domElement);
+
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true; controls.dampingFactor = 0.05;
+        controls.enableZoom = false; controls.enablePan = false;
+        controls.enabled = false;
+        controls.target.set(0, 1.7, 0);
+
+        renderer.domElement.addEventListener('click', onMouseClick);
+        renderer.domElement.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('resize', onWindowResize);
+
+        // 创建环境元素
+        createGround();
+        createBacklight();
+
+        particleGroup = new THREE.Group();
+        scene.add(particleGroup);
+
+        particleGeo = new THREE.BufferGeometry();
+        const colorObj = new THREE.Color();
+        const treePos = [];
+        const colors = [];
+        const sizes = [];
+        const glyphIndices = [];
+
+        for (let i = 0; i < particleCount; i++) {
+            const ribbon = i % 20 === 0;
+            const height = i / particleCount;
+            const progress = ribbon ? 0.025 + height * 0.95 : 1 - Math.pow(1 - height, 0.73);
+            const taper = Math.pow(1 - progress, 0.92);
+            let y = progress * 19 - 8;
+            let angle, radius, size;
+            let glyph = 0;
+
+            if (ribbon) {
+                angle = progress * Math.PI * 12.5 + (Math.random() - 0.5) * 0.13;
+                radius = taper * 8.3 + (Math.random() - 0.5) * 0.34;
+                y += (Math.random() - 0.5) * 0.43;
+                colorObj.setHex(Math.random() < 0.2 ? 0xffd3eb : 0xff75b4);
+                size = 0.13 + Math.random() * 0.07;
+                glyph = -1;
+            } else {
+                angle = Math.random() * Math.PI * 2;
+                const lobes = Math.sin(angle * 5 + progress * 21) * 0.15 + Math.sin(angle * 9) * 0.06;
+                const tier = 1 - (progress * 8 + lobes + 1) % 1;
+                const branch = Math.pow(tier, 1.35);
+                const depth = Math.random();
+                const tip = tier > 0.72 && depth > 0.65;
+                radius = taper * (6.05 + 2.55 * branch + lobes) * (0.28 + 0.72 * Math.sqrt(depth));
+                y += (Math.random() - .5) * .28;
+                const sparkle = Math.random();
+                colorObj.setHex(sparkle > 0.9 ? 0xfff3fa : tip ? 0xe5b3cb : depth > 0.55 ? 0xb491ab : 0x705267);
+                glyph = sparkle > 0.969 ? 1 + Math.floor(Math.random() * 3) : 0;
+                const needleSize = (0.074 + Math.random() * 0.075) * (0.8 + 0.2 * taper);
+                size = glyph ? 0.26 + Math.random() * 0.12 : needleSize * (tip ? 1.24 : 1);
+            }
+            treePos.push(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
+            colors.push(colorObj.r, colorObj.g, colorObj.b);
+            sizes.push(size * (isMobile ? 1.19 : 1));
+            glyphIndices.push(glyph);
+        }
+
+        particleGeo.setAttribute('position', new THREE.Float32BufferAttribute(treePos, 3));
+        particleGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+        particleGeo.setAttribute('pointSize', new THREE.Float32BufferAttribute(sizes, 1));
+        particleGeo.setAttribute('glyphIndex', new THREE.Float32BufferAttribute(glyphIndices, 1));
+
+        const material = new THREE.PointsMaterial({
+            size: 1, map: createParticleAtlas(), transparent: true, opacity: 0.78,
+            vertexColors: true, blending: THREE.AdditiveBlending, depthWrite: false
+        });
+        material.onBeforeCompile = shader => {
+            shader.uniforms.treeGrowth = treeGrowth;
+            shader.uniforms.sparkleTime = sparkleTime;
+            const varyings = 'varying float vGlyphIndex;\nvarying float vParticleOpacity;\n';
+            const vertexInputs = 'attribute float pointSize;\nattribute float glyphIndex;\nuniform float treeGrowth;\nuniform float sparkleTime;\n';
+            shader.vertexShader = vertexInputs + varyings + shader.vertexShader
+                .replace('#include <begin_vertex>', `
+                    #include <begin_vertex>
+                    float height = clamp((position.y + 8.0) / 19.0, 0.0, 1.0);
+                    float phase = treeGrowth * 1.4 - height;
+                    float rooted = smoothstep(0.0, 0.39, phase);
+                    float sweep = (1.0 - rooted) * (2.1 + height * 2.3);
+                    mat2 turn = mat2(cos(sweep), sin(sweep), -sin(sweep), cos(sweep));
+                    transformed.xz = turn * position.xz * mix(1.32, 1.0, rooted);
+                    float drift = fract(sin(dot(position, vec3(12.98, 78.23, 35.41))) * 43758.55);
+                    transformed.y -= (1.0 - rooted) * (0.65 + drift * 1.55);
+                `)
+                .replace('gl_PointSize = size;', `
+                    gl_PointSize = size * pointSize;
+                    vGlyphIndex = max(glyphIndex, 0.0);
+                    vec3 outward = normalize(vec3(transformed.x, 0.0, transformed.z) + vec3(0.0001, 0.0, 0.0));
+                    float facing = (mat3(modelViewMatrix) * outward).z;
+                    float ribbonOpacity = mix(0.23, 1.0, smoothstep(-0.52, 0.24, facing));
+                    float twinkle = sin(sparkleTime * 2.4 + dot(position, vec3(17.1, 23.8, 41.3)));
+                    float shimmer = glyphIndex > 0.0 ? mix(0.3, 1.0, smoothstep(-0.5, 1.0, twinkle)) : 1.0;
+                    vParticleOpacity = smoothstep(-0.01, 0.23, phase) * (glyphIndex < 0.0 ? ribbonOpacity : shimmer);
+                `);
+            const atlasChunk = THREE.ShaderChunk.map_particle_fragment.replace(
+                'texture2D( map, uv )',
+                'texture2D( map, vec2((vGlyphIndex + mix(0.016, 0.984, uv.x)) * 0.25, uv.y) )'
+            );
+            shader.fragmentShader = varyings
+                + shader.fragmentShader.replace('#include <map_particle_fragment>', atlasChunk + '\ndiffuseColor.a *= vParticleOpacity;');
+        };
+        particles = new THREE.Points(particleGeo, material);
+        particles.frustumCulled = false;
+        particles.visible = false;
+        particleGroup.add(particles);
+
+        initSnow();
+        createHeartTopper();
+        createSecretMessage();
+        restorePhotos();
+
+        gsap.registerPlugin(ScrollTrigger);
+
+        ScrollTrigger.create({
+            trigger: '#scroll-container', start: 'top top', end: 'bottom bottom',
+            onUpdate: updateSceneScroll, onRefresh: updateSceneScroll
+        });
+        animate();
+    }
+
+    function updateSceneScroll({ progress }) {
+        const pastIntro = progress > 0.05;
+        if (pastIntro !== (currentScrollProgress > 0.05)) {
+            gsap.to('#scroll-hint, #intro-text', {
+                opacity: pastIntro ? 0 : 1,
+                duration: reducedMotion.matches ? 0 : 0.25,
+                overwrite: true
+            });
+        }
+        if (progress < treeThreshold || currentScrollProgress < treeThreshold) {
+            updateCamera(Math.min(progress / treeThreshold, 1));
+        }
+        currentScrollProgress = progress;
+        groundMesh.material.opacity = Math.max(0, (progress - 0.36) * 1.56);
+        backlightMesh.material.opacity = Math.max(0, (progress - 0.5) * 1.5);
+
+        if (progress >= treeThreshold && !treeStarted) growTree();
+        updateTreeControls();
+    }
+
+    function growTree() {
+        treeStarted = true;
+        particles.visible = true;
+        gsap.to(treeGrowth, {
+            value: 1,
+            duration: reducedMotion.matches ? 0 : 3.8,
+            ease: 'none',
+            onUpdate: () => {
+                const progress = treeGrowth.value;
+                const heartSize = THREE.MathUtils.smoothstep(progress, 0.89, 1) * 4.5;
+                starMesh.scale.set(heartSize, heartSize, 1);
+                if (!reducedMotion.matches) particleGroup.rotation.y = Math.PI * 2 * progress;
+            },
+            onComplete: () => {
+                for (const mesh of photoMeshes) mesh.visible = true;
+                updateTreeControls();
+            }
+        });
+    }
+
+    function updateTreeControls() {
+        const ready = currentScrollProgress >= treeThreshold && treeGrowth.value === 1;
+        if (ready === isTreeFormed) return;
+        isTreeFormed = ready;
+        controls.enabled = ready;
+        document.body.classList.toggle('tree-ready', ready);
+        document.getElementById('ui-controls').style.display = ready ? 'flex' : 'none';
+        const music = document.getElementById('music-container');
+        music.style.opacity = ready ? '1' : '0';
+        music.style.pointerEvents = ready ? 'auto' : 'none';
+        if (!ready) setAlbumOpen(false);
+    }
+
+    function createGround() {
+        const geometry = new THREE.PlaneGeometry(60, 60);
+        const material = new THREE.MeshBasicMaterial({
+            map: createGroundTexture(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
+        });
+        groundMesh = new THREE.Mesh(geometry, material);
+        groundMesh.rotation.x = -Math.PI / 2;
+        groundMesh.position.y = -8.5;
+        scene.add(groundMesh);
+    }
+
+    function createBacklight() {
+        const geometry = new THREE.PlaneGeometry(100, 100);
+        const material = new THREE.MeshBasicMaterial({
+            map: createBacklightTexture(), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending
+        });
+        backlightMesh = new THREE.Mesh(geometry, material);
+        backlightMesh.position.z = -10;
+        backlightMesh.position.y = 5;
+        scene.add(backlightMesh);
+    }
+
+    function initSnow() {
+        const snowCount = isMobile ? 600 : 1050;
+        snowGeo = new THREE.BufferGeometry();
+        const snowPos = [];
+        const snowVel = [];
+
+        for (let i = 0; i < snowCount; i++) {
+            snowPos.push((Math.random() - 0.5) * 80, (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 80);
+            snowVel.push((Math.random() - 0.5) * 0.025, Math.random() * 0.055 + 0.018, (Math.random() - 0.5) * 0.025);
+        }
+
+        snowGeo.setAttribute('position', new THREE.Float32BufferAttribute(snowPos, 3));
+        snowGeo.setAttribute('velocity', new THREE.Float32BufferAttribute(snowVel, 3));
+
+        const snowMat = new THREE.PointsMaterial({
+            color: 0xe6d6ed, size: 0.15, map: createGlowTexture(), transparent: true, opacity: 0.65,
+            depthWrite: false, blending: THREE.AdditiveBlending
+        });
+
+        snowSystem = new THREE.Points(snowGeo, snowMat);
+        scene.add(snowSystem);
+    }
+
+    function updateSnow() {
+        if (!snowSystem) return;
+        const positions = snowSystem.geometry.attributes.position.array;
+        const velocities = snowSystem.geometry.attributes.velocity.array;
+
+        for (let i = 0; i < positions.length; i += 3) {
+            positions[i+1] -= velocities[i+1];
+            positions[i] += velocities[i] + Math.sin(positions[i+1] * 0.1) * 0.02;
+            positions[i+2] += velocities[i+2] + Math.cos(positions[i+1] * 0.1) * 0.02;
+
+            if (positions[i+1] < -30) {
+                positions[i+1] = 30;
+                positions[i] = (Math.random() - 0.5) * 80;
+                positions[i+2] = (Math.random() - 0.5) * 80;
+            }
+        }
+        snowSystem.geometry.attributes.position.needsUpdate = true;
+    }
+
+    function createHeartTopper() {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 192;
+        const ctx = canvas.getContext('2d');
+        const glow = ctx.createRadialGradient(96, 87, 3, 96, 87, 85);
+        glow.addColorStop(0, '#cf427e42');
+        glow.addColorStop(1, '#cf427e00');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, 192, 192);
+        ctx.shadowColor = '#ff72b5';
+        ctx.shadowBlur = 7;
+        for (let point = 0; point < 300; point++) {
+            const angle = point / 300 * Math.PI * 2;
+            const x = 16 * Math.pow(Math.sin(angle), 3);
+            const y = 13 * Math.cos(angle) - 5 * Math.cos(2 * angle)
+                - 2 * Math.cos(3 * angle) - Math.cos(4 * angle);
+            const radius = 0.8 + Math.random() * 1.1;
+            ctx.fillStyle = point % 5 === 0 ? '#fff2fa' : '#f896c6aa';
+            ctx.beginPath();
+            ctx.arc(96 + x * 3.45 + (Math.random() - 0.5) * 7,
+                78 - y * 3.45 + (Math.random() - 0.5) * 7, radius, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        const material = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthWrite: false, blending: THREE.AdditiveBlending });
+        starMesh = new THREE.Sprite(material);
+        starMesh.position.set(0, 12.55, 0);
+        starMesh.scale.set(0,0,0);
+        particleGroup.add(starMesh);
+
+    }
+
+    function createSecretMessage() {
+        const textCanvas = document.createElement('canvas'); const tCtx = textCanvas.getContext('2d');
+        textCanvas.width = 512; textCanvas.height = 128;
+        tCtx.font = 'bold 80px Arial'; tCtx.textAlign = 'center'; tCtx.textBaseline = 'middle';
+        tCtx.fillStyle = 'white'; tCtx.fillText('I ❤️ U', textCanvas.width / 2, textCanvas.height / 2);
+        let imgData; try { imgData = tCtx.getImageData(0, 0, textCanvas.width, textCanvas.height).data; } catch(e) { return; }
+        const textPos = []; const textColors = [];
+        for (let y = 0; y < textCanvas.height; y += 2) {
+            for (let x = 0; x < textCanvas.width; x += 2) {
+                if (imgData[(y * textCanvas.width + x) * 4 + 3] > 128) {
+                    const pX = (x - textCanvas.width / 2) * 0.04; const pZ = (y - textCanvas.height / 2) * 0.04;
+                    textPos.push(pX, -9.0, pZ);
+                    if (Math.abs(x - textCanvas.width / 2) < 50) textColors.push(1.0, 0.2, 0.4);
+                    else textColors.push(1.0, 1.0, 1.0);
+                }
+            }
+        }
+        const textGeo = new THREE.BufferGeometry();
+        textGeo.setAttribute('position', new THREE.Float32BufferAttribute(textPos, 3));
+        textGeo.setAttribute('color', new THREE.Float32BufferAttribute(textColors, 3));
+        const textMaterial = new THREE.PointsMaterial({ size: 0.12, map: createGlowTexture(), transparent: true, opacity: 0, vertexColors: true, blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false });
+        secretMesh = new THREE.Points(textGeo, textMaterial);
+        particleGroup.add(secretMesh);
+    }
+
+    function updateAlbumUI() {
+        const totalPhotos = savedData.photos.length;
+        const totalPages = Math.ceil(totalPhotos / itemsPerPage) || 1;
+        if (currentAlbumPage < 0) currentAlbumPage = 0;
+        if (currentAlbumPage >= totalPages) currentAlbumPage = totalPages - 1;
+        document.getElementById('album-empty').hidden = totalPhotos > 0;
+        document.getElementById('album-grid').hidden = totalPhotos === 0;
+        document.getElementById('album-controls').hidden = totalPages < 2;
+        document.getElementById('page-indicator').innerText = `${currentAlbumPage + 1} / ${totalPages}`;
+        document.getElementById('prev-btn').disabled = currentAlbumPage === 0;
+        document.getElementById('next-btn').disabled = currentAlbumPage === totalPages - 1;
+        const startIdx = currentAlbumPage * itemsPerPage;
+        for (let i = 0; i < itemsPerPage; i++) {
+            const slot = document.getElementById(`slot-${i}`);
+            const img = slot.querySelector('img');
+            const photoData = savedData.photos[startIdx + i];
+            slot.hidden = !photoData;
+            if (photoData) {
+                img.src = photoData.src;
+                img.style.display = 'block';
+                slot.setAttribute('aria-label', `查看照片 ${startIdx + i + 1}`);
+                slot.onclick = () => showModal(photoData.src);
+            } else {
+                img.removeAttribute('src');
+                slot.onclick = null;
+            }
+        }
+    }
+    function changeAlbumPage(delta) { currentAlbumPage += delta; updateAlbumUI(); }
+
+    function restorePhotos() {
+        if (!savedData.photos) return;
+        savedData.photos.forEach(item => {
+            const img = new Image(); img.src = item.src;
+            img.onload = () => {
+                const texture = new THREE.Texture(img); texture.needsUpdate = true;
+                const mat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
+                const aspect = img.height / img.width; const geo = new THREE.PlaneGeometry(1.5, 1.5 * aspect);
+                const mesh = new THREE.Mesh(geo, mat);
+                mesh.visible = treeGrowth.value === 1;
+                mesh.position.set(item.pos.x, item.pos.y, item.pos.z);
+                mesh.lookAt(0, item.lookAt, 0);
+                particleGroup.add(mesh); photoMeshes.push(mesh);
+                photoPositions.push(new THREE.Vector3(item.pos.x, item.pos.y, item.pos.z));
+            };
+        });
+        updateAlbumUI();
+    }
+
+    function uploadLocalPhoto(input) {
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                compressImage(e.target.result, 800, 0.7, (compressedSrc) => {
+                    const img = new Image(); img.src = compressedSrc;
+                    img.onload = () => createPhotoMesh(img, compressedSrc);
+                });
+            };
+            reader.readAsDataURL(input.files[0]);
+        } input.value = '';
+    }
+
+    function createPhotoMesh(imageElem, base64Data) {
+        const texture = new THREE.Texture(imageElem); texture.needsUpdate = true;
+        const mat = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
+        const aspect = imageElem.height / imageElem.width; const width = 1.8; const height = width * aspect;
+        const geo = new THREE.PlaneGeometry(width, height); const mesh = new THREE.Mesh(geo, mat);
+        let attempts = 0; let foundSlot = false; let positionData = null;
+        while (attempts < 100 && !foundSlot) {
+            attempts++;
+            const randomY = (Math.random() * 16) - 7;
+            const progress = (randomY + 8) / 19;
+            const radiusAtY = (1 - progress) * 9.5;
+            const finalRadius = radiusAtY + 1.2;
+            const randomAngle = Math.random() * Math.PI * 2;
+            const candidatePos = new THREE.Vector3(Math.cos(randomAngle) * finalRadius, randomY, Math.sin(randomAngle) * finalRadius);
+            let isOverlapping = false; const minDistance = width * 1.5;
+            for (const pos of photoPositions) { if (candidatePos.distanceTo(pos) < minDistance) { isOverlapping = true; break; } }
+            if (!isOverlapping) { positionData = { pos: candidatePos, lookAtY: randomY }; photoPositions.push(candidatePos); foundSlot = true; }
+        }
+        if (foundSlot) {
+            mesh.position.copy(positionData.pos); mesh.lookAt(0, positionData.lookAtY, 0);
+            particleGroup.add(mesh); photoMeshes.push(mesh);
+            if (base64Data) {
+                savedData.photos.push({ src: base64Data, pos: {x: positionData.pos.x, y: positionData.pos.y, z: positionData.pos.z}, lookAt: positionData.lookAtY });
+                currentAlbumPage = Math.ceil(savedData.photos.length / itemsPerPage) - 1; updateAlbumUI();
+            }
+        } else { alert("树上位置满了！Tree is full!"); }
+    }
+
+    function exportHTML() {
+        const jsonData = JSON.stringify(savedData).replace(/</g, '\\u003c');
+        const regex = /<script id="shared-data" type="application\/json">[\s\S]*?<\/script>/;
+        const newScriptContent = `<script id="shared-data" type="application/json">${jsonData}<\/script>`;
+        const newHTML = shareTemplate.replace(regex, () => newScriptContent);
+        const blob = new Blob([newHTML], {type: 'text/html'}); const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'Our_Christmas_Tree.html'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+        alert("文件已生成！\n\n发送给TA，TA打开后就能看到你的名字和照片！");
+    }
+
+    function updateCamera(t) {
+        camera.position.x = camStart.x + (camEnd.x - camStart.x) * t;
+        camera.position.y = camStart.y + (camEnd.y - camStart.y) * t;
+        const framingDistance = Math.max(camEnd.z, 13 / camera.aspect);
+        camera.position.z = camStart.z + (framingDistance - camStart.z) * t;
+        camera.lookAt(controls.target);
+
+        if(backlightMesh) backlightMesh.lookAt(camera.position);
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        if (controls) controls.update();
+        sparkleTime.value = reducedMotion.matches ? 0 : performance.now() * 0.001;
+        if(snowSystem && !reducedMotion.matches) updateSnow();
+
+        if(particleGroup && isTreeFormed && !reducedMotion.matches) {
+            particleGroup.rotation.y += 0.002;
+        }
+
+        if (secretMesh && isTreeFormed) {
+            const isLookingUnder = camera.position.y < -1;
+            const targetOpacity = isLookingUnder ? 1 : 0;
+            secretMesh.material.opacity += (targetOpacity - secretMesh.material.opacity) * 0.1;
+            if(isLookingUnder) { const pulse = (Math.sin(Date.now() * 0.008) + 1) * 0.5; secretMesh.material.size = 0.12 + pulse * 0.05; }
+        } else if(secretMesh) { secretMesh.material.opacity = 0; }
+
+        renderer.render(scene, camera);
+    }
+
+    function onWindowResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        updateCamera(Math.min(currentScrollProgress / treeThreshold, 1));
+    }
+    function loadMusic(input) { if (input.files && input.files[0]) { const reader = new FileReader(); reader.onload = function(e) { const bgmBase64 = e.target.result; audioEl.src = bgmBase64; savedData.music = bgmBase64; audioEl.play().then(() => { isPlaying = true; vinylEl.classList.add('spinning'); }).catch(e => console.log("Autoplay blocked")); }; reader.readAsDataURL(input.files[0]); } }
+    function toggleMusic() { if (!audioEl.src) { alert("请先上传音乐！"); return; } if (audioEl.paused) { audioEl.play(); isPlaying = true; vinylEl.classList.add('spinning'); } else { audioEl.pause(); isPlaying = false; vinylEl.classList.remove('spinning'); } }
+    function onMouseClick(event) { if (!isTreeFormed) return; mouse.x = (event.clientX / window.innerWidth) * 2 - 1; mouse.y = -(event.clientY / window.innerHeight) * 2 + 1; raycaster.setFromCamera(mouse, camera); const intersects = raycaster.intersectObjects(photoMeshes); if (intersects.length > 0) showModal(intersects[0].object.material.map.image.src); }
+
+    let lastRaycastTime = 0;
+    function onMouseMove(event) {
+        if (!isTreeFormed) return;
+        mouse.x = (event.clientX / window.innerWidth) * 2 - 1; mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+        const now = Date.now();
+        if (now - lastRaycastTime > 100) {
+            lastRaycastTime = now; raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(photoMeshes);
+            document.body.style.cursor = intersects.length > 0 ? 'pointer' : 'default';
+        }
+    }
+
+    function showModal(src) { const modal = document.getElementById('image-modal'); const img = document.getElementById('modal-img'); img.src = src; modal.style.display = 'flex'; setTimeout(() => modal.style.opacity = 1, 10); }
+    function closeModal() { const modal = document.getElementById('image-modal'); modal.style.opacity = 0; setTimeout(() => modal.style.display = 'none', 300); }
+</script>
+</body>
+</html>
